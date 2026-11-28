@@ -1,149 +1,105 @@
-# HDFS Log Anomaly Detector
+<p align="center">
+  <img src="ml-logo.jpeg" alt="Log Gaurd — HDFS Anomaly Detector" width="460" />
+</p>
 
-Block-level anomaly detection for HDFS logs, wrapped in a small web app.
+<h1 align="center">Log Gaurd — HDFS Log Anomaly Detector</h1>
 
-**Status: Day 1 scaffold.** The dataset is downloaded and verified, Stage 1 EDA has
-run, and the API + UI shell work against **labelled synthetic demo artifacts**.
-No model has been trained on HDFS yet and there are no evaluation numbers. Every
-score shown by the demo model is demo data, and the UI marks it as such.
+<p align="center">
+  Block-level anomaly detection for HDFS logs powered by a trained Random Forest classifier, a FastAPI + SQLite backend, and a React dashboard.
+</p>
 
-## What the app will do
+---
 
-Given the events recorded for one HDFS block, predict whether the block is
-**Normal** or **Anomalous**. A user uploads per-block counts, sees which blocks
-were flagged, and can inspect a block's score and event counts.
+## Overview
 
-The label belongs to the **whole block**, never to a single event. The model
-returns an **anomaly score**; it is not called a probability unless calibrated.
-The decision threshold is loaded from the training artifacts, not hardcoded.
+**Log Gaurd** scores per-block HDFS event count CSVs (`E1`–`E29`) as **Normal** or **Anomalous** using a pre-trained `scikit-learn` (`1.6.1`) Random Forest model (`model.joblib`).
 
-## Repository layout
+- **Block-level scoring:** HDFS labels whole blocks, never single events.
+- **Honest score semantics:** The model outputs an `anomaly_score` (`predict_proba[:, 1]`, higher = more anomalous), not a calibrated probability.
+- **Artifact-driven threshold:** Decisions use `threshold` from `backend/artifacts/config.json` (`0.6683` when formatted to 4 decimals) or an optional user-supplied threshold per run.
+- **Persistent history:** Uploads, progress, and per-block results are stored in SQLite (`backend/data/app.db`) and survive server restarts.
 
-```
+---
+
+## Screenshots
+
+### Anomaly Overview (Dashboard)
+![Log Gaurd Dashboard](docs/screenshots/dashboard.png)
+
+### Dataset Upload & Live Progress
+![Log Gaurd Upload](docs/screenshots/upload.png)
+
+### Block Detail (`E1`–`E29` Event Counts)
+![Log Gaurd Block Detail](docs/screenshots/block-detail.png)
+
+### Past Analyses (History)
+![Log Gaurd History](docs/screenshots/history.png)
+
+---
+
+## Architecture & Repository Layout
+
+```text
 ml/
-  eda.py                    Stage 1 dataset checks and statistics
-  make_demo_artifacts.py    clearly-labelled demo model (not HDFS)
-  artifacts/                dataset_info.json + event_templates.json (real)
-  artifacts_demo/           synthetic demo model used by the app today
-  samples/                  counts_20.csv + labels for acceptance tests
+  eda.py                    Dataset verification and Stage 1 statistics
+  model.joblib              Trained Random Forest classifier (scikit-learn 1.6.1)
+  config.json               Feature order, threshold, split, seed, and test metrics
+  artifacts/                dataset_info.json + event_templates.json
+  samples/                  Sample CSV fixtures
 backend/
-  app/artifacts.py          artifact loading, schema alignment, scoring
-  app/main.py               FastAPI app: /api/health, /api/model
-  tests/                    pytest contracts
+  app/
+    main.py                 FastAPI app creation, lifespan model loading, CORS
+    config.py               Environment-driven settings
+    model_store.py          Startup artifact validation and score prediction
+    validation.py           UTF-8 CSV parsing and strict input contract checks
+    db.py                   SQLite schema, batch inserts, and restart recovery
+    routes.py               REST endpoints and chunked background scoring
+    schemas.py              Pydantic v2 response and error models
+  artifacts/                model.joblib and config.json served by the API
+  tests/                    21 pytest unit, API, and reference-score tests
+  requirements.txt          Pinned Python 3.12 dependencies
+  README.md                 Detailed backend API reference
 frontend/
-  src/pages/                Dashboard, Upload, History, Block detail
-  src/components/           shell, cards, badges, score bar, notes
-  src/styles/               design tokens and layout
+  src/
+    api.js                  Centralized API client (VITE_API_BASE, default :8000)
+    model-context.jsx       Shared model metadata provider
+    pages/                  DashboardPage, UploadPage, BlockDetailPage, HistoryPage
+    components/             AppShell, SummaryCard, ScoreBar, StatusBadge,
+                            TerminalBackground, MouseEffects, PageTransition
+    styles/                 Design tokens (tokens.css) and UI styles (app.css)
+docs/
+  screenshots/              Screenshots captured from the running web app
 ```
 
-Training code will live in `ml/`, the API in `backend/`, the UI in `frontend/`,
-and real artifacts in `ml/artifacts/`.
+---
 
-## Data
+## Dataset & Model Summary
 
-HDFS_v1 from loghub:
+- **Dataset:** `HDFS_v1` (Loghub) — `575,061` blocks (`558,223` normal, `16,838` anomalous, `2.928%` anomaly ratio), `29` event types (`E1`–`E29`), `11,175,629` total events.
+- **Model:** `RandomForest` (`n_features_in_ == 29`, `scikit-learn==1.6.1`), `80/10/10` stratified split by block (`seed = 42`).
+- **Stored Test Metrics (`backend/artifacts/config.json`):**
+  - Precision: `0.9982195845697329`
+  - Recall: `0.998812351543943`
+  - F1: `0.9985158800831108`
+  - PR-AUC: `0.9991502195548533`
+  - Accuracy: `0.9999130540629836`
 
-- Zenodo: <https://zenodo.org/records/8196385>
-- Project page: <https://github.com/logpai/loghub/tree/master/HDFS>
-- `HDFS_v1.zip`, 186.6 MB, MD5 `76a24b4d9a6164d543fb275f89773260`
+---
 
-The local copy used while building this is:
+## Quick Start
 
-```
-/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1
-```
-
-Use `HDFS_v1` only. `HDFS_v2` is unlabelled and `HDFS_v3` is a different dataset.
-
-### What Stage 1 found
-
-These are the values printed by `ml/eda.py`, and the ones to use in the report:
-
-| Item | Value |
-|---|---:|
-| Blocks | 575,061 |
-| Normal blocks | 558,223 |
-| Anomalous blocks | 16,838 |
-| Anomaly ratio | 2.928% |
-| Event types | 29 (`E1`..`E29`) |
-| Total events | 11,175,629 |
-| Events per block | min 2, median 19, mean 19.43, p95 28, max 298 |
-| Constant event column | `E22` (always 1) |
-
-The label join is 1:1 with no missing blocks, and the free-text `Label` column in
-`Event_occurrence_matrix.csv` (`Success`/`Fail`) agrees with `anomaly_label.csv`
-in every row. That column and `Type` are **target-derived**: they are never used
-as features or accepted as upload input. The upload validator will report them
-as ignored columns.
-
-## Setup
-
-Requirements: Python 3.10+ and Node 20+ (verified with Python 3.14 and Node 22).
+### 1. Backend (Python 3.12)
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+cd backend
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -r requirements.txt
+cd ..
+
+backend/.venv/bin/uvicorn backend.app.main:app --reload --port 8000
 ```
 
-On the development machine the venv was created with
-`--system-site-packages` to reuse the installed scientific stack. A clean venv
-works with the pinned requirements too.
-
-### 1. Run Stage 1 EDA
-
-```bash
-export HDFS_DATA_DIR=/path/to/HDFS_v1
-.venv/bin/python ml/eda.py --data-dir "$HDFS_DATA_DIR"
-```
-
-The script points at `preprocessed/` automatically when given the dataset root.
-It writes:
-
-- `ml/artifacts/dataset_info.json` — source, MD5, paths, counts, checks
-- `ml/artifacts/event_templates.json` — `E1` → human-readable template, for the UI
-- `ml/samples/counts_20.csv` — 20 real blocks, counts only (upload fixture)
-- `ml/samples/counts_20_labels.csv` — labels for those blocks (not uploaded)
-
-Review the printed numbers before moving on. If they differ from the table above,
-stop and investigate.
-
-### 2. Create the demo artifacts (temporary)
-
-```bash
-.venv/bin/python ml/make_demo_artifacts.py
-```
-
-This fits a small Random Forest on **synthetic counts**, not HDFS. It exists so
-the API and UI can be built before Stage 2. `score_config.json` and
-`metrics.json` mark it `"demo": true`, and the UI shows a demo badge. Do not
-report its scores or treat them as model results.
-
-### 3. Run the API
-
-```bash
-.venv/bin/python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-`python -m uvicorn` is used because the venv reuses the system uvicorn package,
-so its console script is not on the venv's `PATH`.
-
-Check it:
-
-```bash
-curl http://127.0.0.1:8000/api/health
-curl http://127.0.0.1:8000/api/model
-```
-
-Artifact selection:
-
-1. `ARTIFACTS_DIR`, if set
-2. `ml/artifacts`, if it has the complete set
-3. `ml/artifacts_demo`, otherwise
-
-So after Stage 2 training, restart the API and it will pick up the real model.
-The health response includes `demo` and `artifacts_dir` so this is visible.
-
-### 4. Run the UI
+### 2. Frontend (Node 20+)
 
 ```bash
 cd frontend
@@ -151,86 +107,45 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` to `127.0.0.1:8000`.
+Open <http://localhost:5173>.
+
+### 3. Run Tests & Production Build
 
 ```bash
-npm run build       # production build check
+# Backend test suite (21 tests: reference scores, validation, DB, API)
+backend/.venv/bin/pytest backend/tests -v
+
+# Frontend production build
+cd frontend && npm run build
 ```
 
-### 5. Backend tests
+---
 
-```bash
-.venv/bin/python -m pytest backend/tests -q
-```
+## API Endpoints
 
-The current suite covers the health/model contracts, missing artifacts, feature
-alignment by name, target-derived columns, and negative/non-numeric counts.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Service status, model name, feature count, threshold, sklearn version |
+| `GET` | `/api/model` | Model metadata, `feature_columns`, `default_threshold`, `test_metrics` |
+| `POST` | `/api/analyses` | Upload counts CSV + optional `threshold` (`202 Accepted`) |
+| `GET` | `/api/analyses` | Saved analysis history, newest first |
+| `GET` | `/api/analyses/{id}` | Poll status (`queued \| validating \| scoring \| saving \| done \| failed \| cancelled`), progress, and summary |
+| `POST` | `/api/analyses/{id}/cancel` | Cancel an in-progress scoring job |
+| `GET` | `/api/analyses/{id}/results` | Paged, sorted, and searchable (`q`, `flagged_only`) block scores |
+| `GET` | `/api/analyses/{id}/blocks/{block_id}` | Per-block `anomaly_score`, `flagged`, `threshold_used`, and `E1`–`E29` counts (`has_sequence: false`) |
 
-## Design
+See [backend/README.md](backend/README.md) for full request/response examples and validation rules.
 
-The Figma file is the visual source of truth:
-<https://www.figma.com/design/A1Fd0QwbM4xLbX2kDvJYud/Untitled>
+---
 
-The shell uses tokens sampled from it: charcoal surfaces, periwinkle accent
-`#8C9BFF`, coral `#FB7167`, green `#3DDC97`, amber `#FCB022`. The five screens are
-Dashboard, Block detail, Upload/progress, History, and the error/empty states.
+## Limits
 
-Rules carried into the UI:
-
-- "Anomaly score", never "probability"
-- Threshold shown from artifacts, with a marker on the score scale
-- Event counts and templates from artifacts; no invented events
-- The sequence panel appears only for a traces upload (deferred)
-- Demo data is visibly marked; missing metrics show `--`
-
-## What is done on Day 1
-
-- [x] Dataset MD5 and file layout verified
-- [x] Label/feature join checked; dataset statistics computed
-- [x] `dataset_info.json` and `event_templates.json` written
-- [x] 20-block real sample for backend acceptance
-- [x] Demo artifacts, explicitly marked
-- [x] Artifact loader with strict column alignment and count validation
-- [x] `GET /api/health` and `GET /api/model`
-- [x] 9 backend tests passing
-- [x] React shell, design tokens, Dashboard/Upload/History/Block detail placeholders
-- [x] Production frontend build passes
-
-## Next (Day 2 onward)
-
-1. `ml/train.py`: seeded 60/20/20 split by block, train-only vocabulary and
-   transforms, LogReg + Random Forest, threshold on validation, test once,
-   artifacts.
-2. Upload endpoint + background scoring + SQLite analyses.
-3. Results table, search/pagination, block detail, history.
-4. Error, empty, and no-anomaly states.
-5. Traces upload and the ordered sequence panel (after the checkpoint).
-6. Evaluation write-up and README finalisation.
-
-## Evaluation rules (for Stage 2)
-
-- Split by **block**, stratified by label, fixed seed; no block in two sets.
-- Fit the vocabulary, scaling, and any imputation on **train only**.
-- Use validation for model choice and threshold; touch test **once** after freezing.
-- Report precision, recall, F1 for the anomaly class, confusion matrix, and PR-AUC.
-- Include "predict everything Normal" and a random scorer as reference rows.
-- Report what was measured, including disappointing results.
-
-No metrics are claimed yet. `metrics.json` for the demo has `null` test metrics,
-and the Dashboard shows `--`.
-
-## Limits to state in the report
-
-- HDFS labels come from handcrafted rules, not human review of every block.
-- The data comes from one benchmark environment; results may not transfer.
-- The app takes preprocessed per-block data, not raw logs (until optional Stage 4).
-- Metrics will apply only to our own split; compare with published numbers carefully.
+- Counts only, so event order is ignored (`has_sequence: false`).
+- Labels come from handcrafted rules in a single benchmark environment (`HDFS_v1`).
+- The reported test metrics are for the owner's own split, where almost every test block has a count pattern also present in training; performance on completely new patterns is untested.
+- The score is an `anomaly_score`, not a calibrated probability.
 
 ## Citations
 
-- Wei Xu, Ling Huang, Armando Fox, David Patterson, Michael Jordan. "Detecting
-  Large-Scale System Problems by Mining Console Logs." SOSP 2009.
-- Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu. "Loghub: A Large
-  Collection of System Log Datasets for AI-driven Log Analytics." ISSRE 2023.
-
-The dataset is free to use for research and academic work.
+- Xu, W., Huang, L., Fox, A., Patterson, D., & Jordan, M. I. (2009). *Detecting Large-Scale System Problems by Mining Console Logs*. SOSP 2009.
+- Zhu, J., He, S., He, P., Liu, J., & Lyu, M. R. (2023). *Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics*. ISSRE 2023.
