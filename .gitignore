@@ -17,3 +17,5 @@ dist/
 
 # Keep small model artifacts in the repo; ignore only large local data copies.
 data/
+
+.pdf
