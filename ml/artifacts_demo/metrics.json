@@ -1,0 +1,6 @@
+{
+  "demo": true,
+  "validation": null,
+  "test": null,
+  "note": "Demo artifacts have no evaluation metrics. The UI must show '--' and the demo badge, not numbers."
+}

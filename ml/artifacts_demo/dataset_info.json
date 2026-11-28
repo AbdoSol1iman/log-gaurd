@@ -1,0 +1,5 @@
+{
+  "demo": true,
+  "note": "Synthetic demo artifacts. Not the HDFS_v1 dataset.",
+  "real_dataset_info": "/home/dev911/Downloads/Log-Cop/ml/artifacts/dataset_info.json"
+}

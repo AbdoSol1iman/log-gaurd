@@ -1,0 +1,5 @@
+{
+  "demo": true,
+  "note": "The demo model uses synthetic rows, not a dataset split.",
+  "seed": 42
+}

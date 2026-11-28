@@ -1,0 +1,151 @@
+{
+  "dataset": "HDFS_v1",
+  "source": {
+    "zenodo": "https://zenodo.org/records/8196385",
+    "loghub": "https://github.com/logpai/loghub/tree/master/HDFS",
+    "zip_path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1.zip",
+    "zip_md5": "76a24b4d9a6164d543fb275f89773260",
+    "zip_md5_expected": "76a24b4d9a6164d543fb275f89773260",
+    "zip_md5_matches": true
+  },
+  "data_dir": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed",
+  "files": {
+    "anomaly_label": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed/anomaly_label.csv",
+      "size_bytes": 18637554,
+      "rows": 575061
+    },
+    "event_occurrence_matrix": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed/Event_occurrence_matrix.csv",
+      "size_bytes": 53099247,
+      "rows": 575061
+    },
+    "log_templates": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed/HDFS.log_templates.csv",
+      "size_bytes": 1607,
+      "rows": 29
+    },
+    "event_traces": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed/Event_traces.csv",
+      "size_bytes": 125412805,
+      "rows": null,
+      "note": "not read in Stage 1; sequence model is optional"
+    },
+    "hdfs_npz": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/preprocessed/HDFS.npz",
+      "size_bytes": 52907681,
+      "rows": null
+    },
+    "raw_log": {
+      "path": "/home/dev911/Downloads/My-agriTech-Paper/Project/HDFS_v1/HDFS.log",
+      "size_bytes": 1577982906,
+      "rows": null,
+      "note": "not parsed; Stage 4 is optional"
+    }
+  },
+  "counts": {
+    "blocks": 575061,
+    "normal": 558223,
+    "anomaly": 16838,
+    "anomaly_ratio": 0.02928,
+    "event_types": 29,
+    "event_columns": [
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "E5",
+      "E6",
+      "E7",
+      "E8",
+      "E9",
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14",
+      "E15",
+      "E16",
+      "E17",
+      "E18",
+      "E19",
+      "E20",
+      "E21",
+      "E22",
+      "E23",
+      "E24",
+      "E25",
+      "E26",
+      "E27",
+      "E28",
+      "E29"
+    ],
+    "total_events": 11175629,
+    "events_per_block": {
+      "min": 2,
+      "median": 19.0,
+      "mean": 19.4338,
+      "p95": 28.0,
+      "max": 298
+    },
+    "constant_event_columns": [
+      "E22"
+    ],
+    "event_totals": {
+      "E1": 10,
+      "E2": 120036,
+      "E3": 428726,
+      "E4": 356207,
+      "E5": 1723232,
+      "E6": 7097,
+      "E7": 3416,
+      "E8": 49,
+      "E9": 1706514,
+      "E10": 108,
+      "E11": 1706679,
+      "E12": 34,
+      "E13": 1464,
+      "E14": 155,
+      "E15": 65,
+      "E16": 6937,
+      "E17": 9,
+      "E18": 7002,
+      "E19": 5,
+      "E20": 5545,
+      "E21": 1402047,
+      "E22": 575061,
+      "E23": 1396174,
+      "E24": 4,
+      "E25": 7002,
+      "E26": 1719741,
+      "E27": 975,
+      "E28": 1288,
+      "E29": 47
+    }
+  },
+  "label_mapping": {
+    "anomaly_label.csv": {
+      "Normal": "Normal",
+      "Anomaly": "Anomaly"
+    },
+    "Event_occurrence_matrix.csv": {
+      "Success": "Normal",
+      "Fail": "Anomaly"
+    }
+  },
+  "leakage_warning": "Event_occurrence_matrix.csv and Event_traces.csv contain Label and Type columns that are derived from the target. Never use them as features or as upload input.",
+  "sample": {
+    "counts_path": "/home/dev911/Downloads/Log-Cop/ml/samples/counts_20.csv",
+    "labels_path": "/home/dev911/Downloads/Log-Cop/ml/samples/counts_20_labels.csv",
+    "blocks": 20,
+    "normal": 10,
+    "anomaly": 10
+  },
+  "generated_at": "2026-11-24T14:20:22+00:00",
+  "environment": {
+    "python": "3.14.3",
+    "pandas": "3.1.1",
+    "numpy": "2.4.4",
+    "platform": "Linux-6.19.10-300.fc44.x86_64-x86_64-with-glibc2.43"
+  }
+}
