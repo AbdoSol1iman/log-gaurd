@@ -14,6 +14,10 @@ export default function App() {
       <AppShell>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
+          <Route
+            path="/analyses/:analysisId/blocks/:blockId"
+            element={<BlockDetailPage />}
+          />
           <Route path="/blocks/:blockId" element={<BlockDetailPage />} />
           <Route path="/upload" element={<UploadPage />} />
           <Route path="/history" element={<HistoryPage />} />

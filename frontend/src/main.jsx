@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import "@fontsource-variable/inter";
+import "@fontsource-variable/bricolage-grotesque";
 import App from "./App";
 import "./styles/tokens.css";
 import "./styles/app.css";

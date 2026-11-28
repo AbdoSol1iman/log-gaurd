@@ -1,7 +1,7 @@
 """FastAPI app for the HDFS Log Anomaly Detector.
 
 Run from the repository root:
-  uvicorn backend.app.main:app --reload --port 8000
+  backend/.venv/bin/uvicorn backend.app.main:app --reload --port 8000
 """
 
 from __future__ import annotations
@@ -9,25 +9,36 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .artifacts import Artifacts, load_artifacts
-from .config import resolve_artifacts_dir
+from . import db
+from .config import load_settings
+from .model_store import load_model_store
+from .routes import router
 
 APP_VERSION = "0.1.0"
 
 
-def create_app(artifacts_dir: str | Path | None = None) -> FastAPI:
+def create_app(
+    artifact_dir: str | Path | None = None,
+    db_path: str | Path | None = None,
+) -> FastAPI:
+    settings = load_settings(artifact_dir=artifact_dir, db_path=db_path)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Load once at startup. A bad artifact set fails fast with a clear
-        # message instead of producing wrong scores later.
-        app.state.artifacts = load_artifacts(resolve_artifacts_dir(artifacts_dir))
+        # Load the model once at startup and initialize SQLite before serving.
+        app.state.settings = settings
+        app.state.model_store = load_model_store(
+            settings.artifact_dir,
+            expected_sklearn_version=settings.expected_sklearn_version,
+        )
+        db.init_db(settings.db_path)
         yield
 
     app = FastAPI(
-        title="HDFS Log Anomaly Detector API",
+        title="Log Gaurd — HDFS Anomaly Detector API",
         description="Scores per-block HDFS event counts as normal or anomalous.",
         version=APP_VERSION,
         lifespan=lifespan,
@@ -35,57 +46,21 @@ def create_app(artifacts_dir: str | Path | None = None) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
 
-    def artifacts(request: Request) -> Artifacts:
-        return request.app.state.artifacts
+    app.include_router(router)
 
     @app.get("/")
     def root() -> dict[str, str]:
         return {
-            "service": "HDFS Log Anomaly Detector API",
+            "service": "Log Gaurd API",
             "version": APP_VERSION,
             "docs": "/docs",
             "health": "/api/health",
-        }
-
-    @app.get("/api/health")
-    def health(request: Request) -> dict:
-        loaded = artifacts(request)
-        return {
-            "status": "ok",
-            "model_name": loaded.model_name,
-            "demo": loaded.demo,
-            "threshold": loaded.threshold,
-            "artifacts_dir": str(loaded.directory),
-            "version": APP_VERSION,
-        }
-
-    @app.get("/api/model")
-    def model_info(request: Request) -> dict:
-        loaded = artifacts(request)
-        dataset = loaded.dataset_info
-        return {
-            "model_name": loaded.model_name,
-            "demo": loaded.demo,
-            "score_definition": loaded.score_definition,
-            "score_kind": loaded.score_kind,
-            "direction": loaded.direction,
-            "threshold": loaded.threshold,
-            "threshold_selection": loaded.threshold_selection,
-            "metrics": loaded.metrics,
-            "feature_columns": list(loaded.event_ids),
-            "block_id_column": loaded.block_id_column,
-            "has_unknown_bucket": loaded.has_unknown_bucket,
-            "event_templates": dict(loaded.event_templates),
-            "dataset": {
-                "name": dataset.get("dataset") if dataset else None,
-                "counts": dataset.get("counts") if dataset else None,
-            },
         }
 
     return app
